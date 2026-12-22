@@ -384,3 +384,10 @@ crates/native/src/backend.rs:766 fn feed_repo(feed, app) -> String      ← 唯�
 ├── shots/                     真机截图
 └── logs/                      构建日志
 ```
+
+## 2026-12-22 CI build result (GridCraft v0.20.0)
+
+- Cloud run `51053082108` on `ubuntu-latest` (`commit 05d630bb082b`) succeeded: `storytold/gridcraft` tag `v0.20.0` + `ports/gridcraft-android` overlay (one API bump applied: `SheetApp::raw_input_hook(ctx, raw)`).
+- Published release: https://github.com/tzhazuma/gridcraft-android/releases/tag/v0.20.0
+- Asset `GridCraft-0.20.0-android-arm64.apk`: 57,484,460 bytes, sha256 `6ca89354f66b8ea6460139b96f6bfd143f7fcb1bad5882904761ba657bcf7c68` (GitHub release asset digest and uploaded SHA256SUMS verified). Package `ai.storyteller.gridcraft`, versionName `0.20.0`.
+- Verified in workflow with `aapt2 dump badging` and `zipalign -c -P 16 4`. Debug-key signed (CI runner debug key differs from previous Mac debug key — uninstall old package before installing this APK if signature conflicts). Not installed on a physical device in this run.
