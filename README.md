@@ -54,3 +54,9 @@ out/                    APKs
 
 The port crates are derived from upstream projects licensed `MIT OR Apache-2.0`; the same terms
 apply. Upstream is not affiliated with these ports.
+
+## 2026-12-22 upstream alignment and Linux support
+
+- `scripts/` now run on Linux as well as macOS: GNU-compatible `mktemp` (`XXXXXX`), `sed -i.bak`, `wc -c` byte sizes, and `GRADLE_BIN` override in `build-apk.sh` (`env.sh` falls back to `$HOME/android-sdk` and a Linux JDK when Homebrew paths are absent).
+- Upstream `storytold/gridcraft` latest release is **v0.20.0**. Cross-compilation of the 0.20.0 port is automated via `.github/workflows/build-android.yml` (`workflow_dispatch`, ubuntu-latest + NDK 28.2 + cargo-ndk) which publishes to a new GitHub Release tag without overwriting older releases.
+- Physical-device testing is not claimed by CI builds. Upstream version and commit tracking runs daily from `tzhazuma/android-ports`.

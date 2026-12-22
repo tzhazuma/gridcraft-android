@@ -28,7 +28,7 @@ echo "== assembling $PKG (JDK: $JAVA_HOME)"
 echo "== log: $LOG"
 
 # Bound the Gradle run: a stale daemon or a wedged dependency resolution must not hang forever.
-( cd "$ANDROID_DIR" && JAVA_HOME="$JAVA_HOME" ./gradlew --no-daemon assembleRelease ) > "$LOG" 2>&1
+( cd "$ANDROID_DIR" && JAVA_HOME="$JAVA_HOME" "${GRADLE_BIN:-./gradlew}" --no-daemon assembleRelease ) > "$LOG" 2>&1
 rc=$?
 echo "== gradle exit code: $rc"
 if [ "$rc" -ne 0 ]; then

@@ -1,0 +1,101 @@
+name: Build GridCraft Android from upstream release
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: "storytold/gridcraft upstream tag to build"
+        type: string
+        default: "v0.20.0"
+      release_tag:
+        description: "GitHub Release tag to publish APK into"
+        type: string
+        default: "v0.20.0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gridcraft-build-android
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ARTCRAFT_HOME: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install NDK 28.2 and SDK packages
+        run: |
+          set -euo pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "platforms;android-35" "build-tools;36.0.0" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Setup Rust aarch64 target and cargo-ndk
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal
+          rustup target add --toolchain stable aarch64-linux-android
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo install cargo-ndk --locked
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.1"
+
+      - name: Clone upstream and build Rust library + APK
+        run: |
+          set -euo pipefail
+          mkdir -p src
+          git clone --depth 1 --branch "${{ inputs.upstream_tag }}" https://github.com/storytold/gridcraft.git src/gridcraft
+          VER=$(python3 - <<'PY'
+          import tomllib
+          d = tomllib.load(open("src/gridcraft/Cargo.toml", "rb"))
+          print(d["workspace"]["package"]["version"])
+          PY
+          )
+          echo "VERSION=$VER" >> "$GITHUB_ENV"
+          echo "Upstream SHA: $(git -C src/gridcraft rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+          bash scripts/make-shell.sh "$ARTCRAFT_HOME/src/gridcraft" gridcraft-android ai.storyteller.gridcraft GridCraft "$VER" gridcraft
+          export GRADLE_BIN=gradle
+          bash scripts/build-so.sh gridcraft
+          bash scripts/build-apk.sh gridcraft "$VER"
+
+      - name: Verify APK and publish release
+        run: |
+          set -euo pipefail
+          export GRADLE_BIN=gradle
+          VER="$VERSION"
+          APK="out/GridCraft-${VER}-android-arm64.apk"
+          test -f "$APK"
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          "$BT/aapt2" dump badging "$APK" | head -6
+          "$BT/zipalign" -c -P 16 4 "$APK"
+          (cd out && sha256sum "GridCraft-${VER}-android-arm64.apk" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          TAG="${{ inputs.release_tag }}"
+          if ! gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release create "$TAG" -R "${{ github.repository }}" --target "$GITHUB_SHA" \
+              --title "GridCraft $VER on Android (upstream ${{ inputs.upstream_tag }})" \
+              --notes "Cross-compiled from \`storytold/gridcraft\` tag \`${{ inputs.upstream_tag }}\` in GitHub Actions on ubuntu-latest with NDK 28.2 and Rust stable. Debug-key signed release APK (buildType release uses signingConfigs.debug for sideloading). Verified with aapt2 badging, zipalign -P 16, and scripts/16KB LOAD checks. Not tested on a physical device in CI. SHA256: \`$(cut -d' ' -f1 out/SHA256SUMS.txt)\`."
+          fi
+          gh release upload "$TAG" -R "${{ github.repository }}" "$APK" out/SHA256SUMS.txt --clobber
+          gh release view "$TAG" -R "${{ github.repository }}" --json url,assets
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GridCraft-APK
+          path: out/*

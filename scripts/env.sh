@@ -17,7 +17,9 @@ export ARTCRAFT_HOME="${ARTCRAFT_HOME:-$HOME/artcraft-android}"
 
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/28.2.13676358}"
-export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}"
+if [ -z "${JAVA_HOME:-}" ]; then
+  if [ -d /opt/homebrew/opt/openjdk@21 ]; then export JAVA_HOME=/opt/homebrew/opt/openjdk@21; else export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64; fi
+fi
 export PATH="$HOME/.cargo/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:/opt/homebrew/bin:$PATH"
 
 # Keep a whole fleet of concurrent cargo builds from exhausting 18 GB.

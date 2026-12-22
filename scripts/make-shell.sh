@@ -43,12 +43,13 @@ rmdir "$DEST/app/src/main/java/__JAVA_PKG_PATH__"
 # Substitute in every text file (skips the wrapper jar and the icon bitmaps).
 while IFS= read -r -d '' f; do
   case "$f" in *.jar|*.png|*.webp|*.ico) continue ;; esac
-  sed -i '' \
+  sed -i.bak \
     -e "s|__APP_ID__|$APP_ID|g" \
     -e "s|__APP_LABEL__|$LABEL|g" \
     -e "s|__PKG__|$PKG|g" \
     -e "s|__VERSION_NAME__|$VERSION_NAME|g" \
     "$f"
+  rm -f "$f.bak"
 done < <(find "$DEST" -type f -print0)
 
 # The Rust crate must exist for the jniLibs source dir to be meaningful.

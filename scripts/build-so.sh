@@ -51,7 +51,7 @@ echo "== log: $LOG"
 # The build script is generated with a QUOTED heredoc and placeholders, then sed'd. Never pass a
 # command string through `bash -c "..."` with embedded quotes: the outer expansion mangles PATH
 # and then not even `cc` resolves.
-INNER="$(mktemp -t "artcraft-inner-$$")"
+INNER="$(mktemp "${TMPDIR:-/tmp}/artcraft-inner-XXXXXX")"
 [ -n "$INNER" ] && [ -f "$INNER" ] || { echo "FAIL: could not create temp build script"; exit 2; }
 cat > "$INNER" <<'INNER_EOF'
 #!/bin/bash
@@ -69,7 +69,7 @@ export RUSTFLAGS="--remap-path-prefix=$HOME=/build --remap-path-prefix=__CLONE__
 echo "[inner] cc: $(command -v cc || echo NOT_FOUND)"
 exec cargo +stable ndk -t arm64-v8a -o "apps/__PKG__/jniLibs" build __PROFILE__ -p __CRATE__
 INNER_EOF
-sed -i '' \
+sed -i.bak \
   -e "s|__CLONE__|$CLONE|g" \
   -e "s|__PKG__|$PKG|g" \
   -e "s|__CRATE__|$CRATE|g" \
@@ -79,6 +79,7 @@ sed -i '' \
   -e "s|__JOBS__|$CARGO_BUILD_JOBS|g" \
   -e "s|__NDK__|$ANDROID_NDK_HOME|g" \
   "$INNER"
+rm -f "$INNER.bak"
 chmod +x "$INNER"
 
 "$ARTCRAFT_BUILD_LOCK" "$INNER" > "$LOG" 2>&1
@@ -91,5 +92,5 @@ if [ "$rc" -ne 0 ]; then
   grep -E '^error' -A8 "$LOG" | head -50
 fi
 SO="$CLONE/apps/$PKG/jniLibs/arm64-v8a/libmain.so"
-if [ -f "$SO" ]; then echo "== artifact: $SO ($(stat -f%z "$SO") bytes)"; else echo "== (no libmain.so produced)"; fi
+if [ -f "$SO" ]; then echo "== artifact: $SO ($(wc -c < "$SO" | tr -d ' ') bytes)"; else echo "== (no libmain.so produced)"; fi
 exit $rc
